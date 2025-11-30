@@ -1,0 +1,10 @@
+/vendor
+memo
+session_check.php
+session_destroy.php
+test.html
+test.php
+.env
+.env.production
+/log/batch.log
+README.html

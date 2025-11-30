@@ -1,0 +1,95 @@
+<?php
+namespace App\Database;
+
+use function App\Services\flashMsg;
+use function App\Services\old_store;
+
+/**
+ * ログイン処理
+ */
+class Login extends DbConnect
+{  
+  private static $user_data;
+  
+  /**
+   * メンバー・マネージャー共通のログイン認証
+   * @param array $request 入力データ（メールアドレス・パスワード）
+   * @param string $table member|manager テーブル 
+   */
+  public static function login(array $request, string $table): bool
+  {
+    if(self::blankCheck($request)) {
+
+      self::$user_data = self::getUserByEmail($request['email'], $table);
+
+      if(!self::$user_data) {
+        flashMsg('email', 'メールアドレスが登録されておりません、再度入力願います');
+        match ($table) {
+          MEMBER => header('Location:' . PATH),
+          MANAGER => header('Location:' . PATH . 'managerLogin'),
+          ADMIN => header('Location:' . PATH . 'admin')
+        };
+        exit;
+      } elseif(!password_verify($request['password'], self::$user_data['password'])) {
+        flashMsg('password', 'パスワードが異なっております、再度入力願います');
+        match ($table) {
+          MEMBER => header('Location:' . PATH),
+          MANAGER => header('Location:' . PATH . 'managerLogin'),
+          ADMIN => header('Location:' . PATH . 'admin')
+        };
+        exit;
+      } else {
+        session_regenerate_id(TRUE); // セッションidを再発行
+        if(isset($_SESSION['old'])) unset($_SESSION['old']);
+        
+        switch ($table) {
+          
+          case MEMBER:
+            $_SESSION['login'] = self::$user_data['email']; // セッションにログイン情報を登録
+            $_SESSION['login_id'] = self::$user_data['id'];
+            $_SESSION['login_name']= self::$user_data['name'];
+            header('Location:' . PATH . 'dashboard?mode=index');
+            return true;
+            break;
+          
+            case MANAGER:
+            $_SESSION['m_login'] = $request['email'];
+            $_SESSION['m_login_name']= self::$user_data['name'];
+            header('Location:' . PATH . 'manager_dashboard?mode=index');
+            return true;
+            break;
+          
+          case ADMIN:
+            $_SESSION['admin_login'] = $request['email'];
+            $_SESSION['admin_login_name']= self::$user_data['name'];
+            header('Location:' . PATH . 'admin?mode=migrate');
+            return true;
+            break;
+        }
+        exit;
+      }
+    } else {
+        match ($table) {
+          MEMBER => header('Location:' . PATH),
+          MANAGER => header('Location:' . PATH . 'managerLogin'),
+          ADMIN => header('Location:' . PATH . 'admin')
+        };
+      exit;
+    }
+  }
+
+  private static function blankCheck(array $request):bool
+  {
+    $result = false;
+    if($request['email'] === '') {
+      flashMsg('email', 'メールアドレスを入力してください');
+    } else {
+      old_store('email', $request['email']);
+    }
+    if($request['password'] === '') {
+      flashMsg('password', 'パスワードを入力してください');
+    }
+    $result = !isset($_SESSION['error']) ?? true;
+    return $result;
+  }
+}
